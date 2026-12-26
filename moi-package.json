@@ -1,0 +1,113 @@
+{
+  "name": "moi-imaging",
+  "version": "0.1.0",
+  "native": {
+    "abi": 2,
+    "sdk": {
+      "min": "2.9.0",
+      "before": "3.0.0"
+    },
+    "targets": {
+      "android-arm64-v8a": {
+        "archives": [
+          {
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-android-arm64-v8a-0.1.0.zip",
+            "sha256": "ddaf6278ee72ae2a9a1316487b88619e0c25affcd7a741fc794bc8e7fa4b9ce3",
+            "files": {
+              "libmoipicture.so": "runtime/libmoipicture.so",
+              "libwebp.txt": "notice/libwebp.txt",
+              "patents.txt": "notice/patents.txt",
+              "stb.txt": "notice/stb.txt"
+            }
+          }
+        ],
+        "links": [
+          "libmoipicture.so"
+        ]
+      },
+      "android-x86_64": {
+        "archives": [
+          {
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-android-x86_64-0.1.0.zip",
+            "sha256": "4ea65aeadb56e96238752f13a250d29df00e1d06102d989b6660075cb0867b0d",
+            "files": {
+              "libmoipicture.so": "runtime/libmoipicture.so",
+              "libwebp.txt": "notice/libwebp.txt",
+              "patents.txt": "notice/patents.txt",
+              "stb.txt": "notice/stb.txt"
+            }
+          }
+        ],
+        "links": [
+          "libmoipicture.so"
+        ]
+      },
+      "linux-x64": {
+        "archives": [
+          {
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-linux-x64-0.1.0.zip",
+            "sha256": "6dc0b3cf8324dc04d4b94708b9c5f5b3c1cf9ad825f34982ee4bc3bf8219ba43",
+            "files": {
+              "libmoipicture.so": "runtime/libmoipicture.so",
+              "libwebp.txt": "notice/libwebp.txt",
+              "patents.txt": "notice/patents.txt",
+              "stb.txt": "notice/stb.txt"
+            }
+          }
+        ],
+        "links": [
+          "libmoipicture.so"
+        ]
+      },
+      "macos-arm64": {
+        "archives": [
+          {
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-macos-arm64-0.1.0.zip",
+            "sha256": "2ad7b015aec8a75f8db219fd01d2cdb46c5a70234f2dc45721511f5631c14b82",
+            "files": {
+              "libmoipicture.dylib": "runtime/libmoipicture.dylib",
+              "libwebp.txt": "notice/libwebp.txt",
+              "patents.txt": "notice/patents.txt",
+              "stb.txt": "notice/stb.txt"
+            }
+          }
+        ]
+      },
+      "macos-x64": {
+        "archives": [
+          {
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-macos-x64-0.1.0.zip",
+            "sha256": "cf44695b377f38d4e43b306eef13fedd69469a2597b385d1e1fbcff11c8a56a7",
+            "files": {
+              "libmoipicture.dylib": "runtime/libmoipicture.dylib",
+              "libwebp.txt": "notice/libwebp.txt",
+              "patents.txt": "notice/patents.txt",
+              "stb.txt": "notice/stb.txt"
+            }
+          }
+        ]
+      },
+      "windows-x64": {
+        "archives": [
+          {
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-windows-x64-0.1.0.zip",
+            "sha256": "083e2b76a95fcb137bcfcea620ece834b7aa792a29e3362382f6368aa965737a",
+            "files": {
+              "libwebp.txt": "notice/libwebp.txt",
+              "moipicture.dll": "runtime/moipicture.dll",
+              "patents.txt": "notice/patents.txt",
+              "stb.txt": "notice/stb.txt"
+            }
+          }
+        ],
+        "exports": {
+          "moipicture.dll": [
+            "moi_picture_info",
+            "moi_picture_read",
+            "moi_picture_write"
+          ]
+        }
+      }
+    }
+  }
+}

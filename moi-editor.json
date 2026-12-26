@@ -1,0 +1,189 @@
+{
+  "schema": 2,
+  "libraries": {
+    "moi-imaging": {
+      "inspect-image": {
+        "summary": "Inspect the encoded header and EXIF before allocating pixels. Default budget 2,097,152 pixels.",
+        "returns": "A vector of format, stored width, stored height and orientation (1–8), or #f on rejection.",
+        "example": "(@ bytes 1000000)",
+        "parameters": {
+          "bytes": {
+            "type": "bytevector",
+            "description": "Encoded PNG, JPEG or WebP data."
+          },
+          "budget": {
+            "type": "integer",
+            "description": "Optional upper bound from 1 to 2097152 pixels."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "decode": {
+        "summary": "Decode a single PNG, JPEG or WebP frame, applying EXIF rotation and mirroring. The input limit is 16 MiB.",
+        "returns": "A canvas bitmap, or #f if invalid, unsupported or over budget.",
+        "example": "(@ bytes 1000000)",
+        "parameters": {
+          "bytes": {
+            "type": "bytevector",
+            "description": "Encoded PNG, JPEG or WebP data."
+          },
+          "budget": {
+            "type": "integer",
+            "description": "Optional upper bound from 1 to 2097152 pixels."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "encode": {
+        "summary": "Encode the bitmap without metadata. JPEG discards alpha. WebP quality 100 is lossless.",
+        "returns": "A bytevector up to 16 MiB. Raises on invalid arguments or encoding failure.",
+        "example": "(@ bitmap :webp 100)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "format": {
+            "type": "symbol",
+            "description": "One of :png, :jpeg and :webp."
+          },
+          "quality": {
+            "type": "integer",
+            "description": "Optional 1–100. Defaults to 90 for JPEG and 100 for WebP. Ignored for PNG."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "crop": {
+        "summary": "Copy an in-bounds rectangular region using integer pixel coordinates.",
+        "returns": "A new canvas bitmap. Raises if the rectangle is outside the source.",
+        "example": "(@ image 4 8 64 64)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "left": {
+            "type": "integer",
+            "description": "Horizontal offset from the left edge."
+          },
+          "top": {
+            "type": "integer",
+            "description": "Vertical offset from the top edge."
+          },
+          "width": {
+            "type": "integer",
+            "description": "Positive destination width in pixels."
+          },
+          "height": {
+            "type": "integer",
+            "description": "Positive destination height in pixels."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "rotate": {
+        "summary": "Rotate in clockwise quarter turns. Negative turns are allowed.",
+        "returns": "A new bitmap, with dimensions exchanged after odd quarter turns.",
+        "example": "(@ image 90)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "degrees": {
+            "type": "integer",
+            "description": "Clockwise rotation in multiples of 90."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "resize": {
+        "summary": "Use nearest pixel centers to resize. Suitable for masks and pixel art.",
+        "returns": "A new canvas bitmap. The pixel budget also applies to the destination.",
+        "example": "(@ image 128 128)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "width": {
+            "type": "integer",
+            "description": "Positive destination width in pixels."
+          },
+          "height": {
+            "type": "integer",
+            "description": "Positive destination height in pixels."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "map-pixels": {
+        "summary": "Apply a procedure in row order to integer #xRRGGBBAA pixels.",
+        "returns": "A new canvas bitmap. The procedure must return unsigned 32-bit integers.",
+        "example": "(@ image (fn [rgba] (bitwise-xor rgba #xffffff00)))",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "transform": {
+            "type": "procedure",
+            "description": "Receives one packed RGBA integer and returns a replacement."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "grayscale": {
+        "summary": "Convert RGB to weighted 8-bit luma.",
+        "returns": "A grayscale bitmap retaining source alpha.",
+        "example": "(@ image)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "threshold": {
+        "summary": "Set luma values below the cutoff to black and the rest to white.",
+        "returns": "A two-tone bitmap retaining source alpha.",
+        "example": "(@ image 128)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "cutoff": {
+            "type": "integer",
+            "description": "Inclusive white boundary from 0 to 255."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      },
+      "dither": {
+        "summary": "Diffuse luminance error across neighboring pixels with Floyd–Steinberg weights.",
+        "returns": "A black and white bitmap retaining source alpha.",
+        "example": "(@ image)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.1.0"
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+(import
+  moi
+  moi/canvas
+  moi/layout
+  (open moi/test)
+  moi-imaging:imaging)
+
+(def pixels #vu8(255 0 0 255 0 255 0 255 0 0 255 255 240 240 240 128))
+(def original (canvas/make-bitmap 2 2 pixels))
+
+(test "Round trips, corrupt bytes and pixel limits"
+  (def big (imaging/encode original :png))
+  (for-each
+    (fn [kind]
+      (def data (imaging/encode original kind))
+      (def header (imaging/inspect-image data))
+      (def image (imaging/decode data 4))
+      (expect header => (vector kind 2 2 1))
+      (expect (imaging/decode data 3) => #f)
+      (expect (canvas/bitmap? image))
+      (unless (eq? kind :jpeg) (expect (canvas/bitmap-rgba image) => pixels)))
+    '(png webp jpeg))
+  (expect (imaging/decode #vu8(1 2 3)) => #f)
+  (bytevector-u8-set! big 16 127)
+  (expect (imaging/decode big) => #f)
+  (expect-raises error? (imaging/resize original 16384 16384))
+  (expect-raises error? (imaging/crop original 0 1 1 2))
+  (expect-raises error? (imaging/rotate original 15)))
+
+(defn with-orientation [jpeg tag]
+  (def segment #vu8(255 225 0 34 69 120 105 102 0 0 73 73 42 0 8 0 0 0
+                      1 0 18 1 3 0 1 0 0 0 1 0 0 0 0 0 0 0))
+  (def result (make-bytevector (+ 36 (bytevector-length jpeg))))
+  (bytevector-copy! jpeg 0 result 0 2)
+  (bytevector-copy! segment 0 result 2 36)
+  (bytevector-u8-set! result 30 tag)
+  (bytevector-copy! jpeg 2 result 38 (- (bytevector-length jpeg) 2))
+  result)
+
+(test "EXIF transforms include the mirrored orientations"
+  (def jpeg (imaging/encode original :jpeg 100))
+  (def decoded (canvas/bitmap-rgba (imaging/decode jpeg)))
+  (for-each
+    (fn [tag order]
+      (def oriented (with-orientation jpeg tag))
+      (def final (canvas/bitmap-rgba (imaging/decode oriented)))
+      (expect (vector-ref (imaging/inspect-image oriented) 3) => tag)
+      (for-each
+        (fn [i index]
+          (expect (bytevector-u32-native-ref final (* i 4))
+            => (bytevector-u32-native-ref decoded (* index 4))))
+        '(0 1 2 3) order))
+    '(1 2 3 4 5 6 7 8)
+    '((0 1 2 3) (1 0 3 2) (3 2 1 0) (2 3 0 1)
+      (0 2 1 3) (2 0 3 1) (3 1 2 0) (1 3 0 2))))
+
+(test "Filters preserve alpha and never mutate the original"
+  (def row (imaging/crop original 0 0 2 1))
+  (expect (canvas/bitmap-rgba (imaging/rotate row -90)) => #vu8(0 255 0 255 255 0 0 255))
+  (expect (layout/width (canvas/image-size (imaging/resize row 3 1))) => 3)
+  (expect (canvas/bitmap-rgba (imaging/grayscale row)) => #vu8(77 77 77 255 149 149 149 255))
+  (expect (canvas/bitmap-rgba (imaging/threshold row 120)) => #vu8(0 0 0 255 255 255 255 255))
+  (expect (bytevector-u8-ref (canvas/bitmap-rgba (imaging/dither original)) 15) => 128)
+  (expect (canvas/bitmap-rgba (imaging/map-pixels original (fn [color] color))) => pixels)
+  (expect (canvas/bitmap-rgba original) => pixels))
+
+(moi/log-line "PASS package probe")
+(moi/run 0 (fn [model event] model) (fn [model] (moi/clear #x202629)))
