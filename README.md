@@ -2,6 +2,12 @@
 
 Decode PNG, JPEG and WebP to moi canvas bitmaps, transform them and export the result. Install with `moi add moi-imaging@0.1.0` on moi 2.9 or later in the 2.x series.
 
+The original moi 2.9.0 installer predates this package. If your SDK snapshot lacks this pin, install it from the [live registry](https://moi-meta.github.io/moi-registry/?package=moi-imaging).
+
+```sh
+moi add moi-imaging@0.1.0 --registry https://moi-meta.github.io/moi-registry/registry-sdk2.json
+```
+
 ```scheme
 (import
   moi/canvas
