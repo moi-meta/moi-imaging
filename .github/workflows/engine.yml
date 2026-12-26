@@ -1,0 +1,38 @@
+name: Build and verify native engine
+on:
+  workflow_dispatch:
+  push:
+    paths: ['engine/**', '.github/workflows/engine.yml']
+permissions:
+  contents: read
+jobs:
+  engine:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2022, target: windows-x64 }
+          - { os: ubuntu-22.04, target: linux-x64 }
+          - { os: macos-15, target: macos-arm64 }
+          - { os: macos-15-intel, target: macos-x64 }
+          - { os: ubuntu-24.04, target: android-arm64-v8a, abi: arm64-v8a }
+          - { os: ubuntu-24.04, target: android-x86_64, abi: x86_64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.abi == ''
+        run: cmake -S engine -B out -DCMAKE_BUILD_TYPE=Release
+      - if: matrix.abi != ''
+        run: >
+          cmake -S engine -B out -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+          -DANDROID_ABI=${{ matrix.abi }} -DANDROID_PLATFORM=android-26
+          -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
+      - run: cmake --build out --config Release --parallel 3 --target bundle
+      - if: matrix.abi == ''
+        run: ctest --test-dir out -C Release --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: out/pack/*
+          if-no-files-found: error
