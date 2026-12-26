@@ -183,6 +183,120 @@
         },
         "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
         "since": "0.1.0"
+      },
+      "brightness": {
+        "summary": "Add a signed byte offset to red, green and blue.",
+        "returns": "A new bitmap with clamped RGB channels and unchanged alpha. Out-of-range arguments raise an error.",
+        "example": "(@ image 24)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "delta": {
+            "type": "integer",
+            "description": "Exact integer from -255 to 255. Zero leaves every pixel unchanged."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.2.0"
+      },
+      "contrast": {
+        "summary": "Scale RGB around the midpoint 127.5.",
+        "returns": "A new bitmap with clamped RGB channels and unchanged alpha. Out-of-range arguments raise an error.",
+        "example": "(@ image 1.25)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "factor": {
+            "type": "real",
+            "description": "Finite gain from 0 to 8. Zero produces gray, one preserves the image."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.2.0"
+      },
+      "color-matrix": {
+        "summary": "Transform straight RGBA with a 4×5 row-major matrix. Each row uses the original channels plus a byte offset.",
+        "returns": "A new bitmap with four clamped channels. Invalid vectors or coefficients raise an error.",
+        "example": "(@ image '#(0 0 1 0 0  0 1 0 0 0  1 0 0 0 0  0 0 0 1 0))",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "matrix": {
+            "type": "vector",
+            "description": "20 finite numbers from -1024 to 1024. Each output row takes R, G, B, A and a constant in byte units."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.2.0"
+      },
+      "blur": {
+        "summary": "Box blur with alpha-weighted RGB and averaged alpha. Only in-bounds pixels contribute, so transparent colors cannot bleed.",
+        "returns": "A new bitmap of the same size. Positive radii clear RGB where output alpha rounds to zero. Invalid radii raise an error.",
+        "example": "(@ image 4)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "radius": {
+            "type": "integer",
+            "description": "Exact radius in pixels from 0 to 16384. Zero copies the original."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.2.0"
+      },
+      "sharpen": {
+        "summary": "Increase edge contrast with a 3×3 alpha-weighted unsharp mask. Fully transparent pixels stay unchanged.",
+        "returns": "A new bitmap with clamped RGB channels and unchanged alpha. Out-of-range arguments raise an error.",
+        "example": "(@ image 0.75)",
+        "parameters": {
+          "bitmap": {
+            "type": "bitmap",
+            "description": "Source canvas bitmap. Each side may contain at most 16384 pixels."
+          },
+          "amount": {
+            "type": "real",
+            "description": "Optional finite strength from 0 to 8. Defaults to 1. Zero copies the original."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.2.0"
+      },
+      "composite": {
+        "summary": "Place the foreground over the background using source-over alpha compositing. Clip to the background, including for negative offsets.",
+        "returns": "A new bitmap the size of the background. Invalid offsets or opacity raise an error.",
+        "example": "(@ photo watermark 12 16 0.6)",
+        "parameters": {
+          "background": {
+            "type": "bitmap",
+            "description": "Bottom canvas bitmap. Its bounds define the output."
+          },
+          "foreground": {
+            "type": "bitmap",
+            "description": "Top canvas bitmap in straight RGBA."
+          },
+          "left": {
+            "type": "integer",
+            "description": "Horizontal pixel offset. Supply with top or omit both for the origin."
+          },
+          "top": {
+            "type": "integer",
+            "description": "Vertical pixel offset, positive downward."
+          },
+          "opacity": {
+            "type": "real",
+            "description": "Optional finite multiplier from 0 to 1 after the offsets. Defaults to 1."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.2.0"
       }
     }
   }

@@ -1,4 +1,5 @@
 #include "moi_plugin.h"
+#include "adjustments.h"
 #ifdef MOI_MACOS
 #include <dlfcn.h>
 static void *engine;
@@ -12,6 +13,10 @@ extern int moi_picture_write(const unsigned char *, int, int, int, int, unsigned
 
 static void start(SDL_Window *window) {
     (void)window;
+    moi_plugin_bind("moi_picture_tone", (void *)moi_picture_tone);
+    moi_plugin_bind("moi_picture_matrix", (void *)moi_picture_matrix);
+    moi_plugin_bind("moi_picture_box", (void *)moi_picture_box);
+    moi_plugin_bind("moi_picture_over", (void *)moi_picture_over);
 #ifdef MOI_MACOS
     if (!engine) engine = dlopen("@executable_path/../Frameworks/libmoipicture.dylib", RTLD_LOCAL | RTLD_NOW);
     if (!engine) engine = dlopen("@executable_path/lib/libmoipicture.dylib", RTLD_LOCAL | RTLD_NOW);

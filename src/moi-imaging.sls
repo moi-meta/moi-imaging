@@ -1,6 +1,8 @@
 (library (moi-imaging)
   (export inspect-image decode encode crop rotate
-          resize map-pixels grayscale threshold dither)
+          resize map-pixels grayscale threshold dither
+          brightness contrast color-matrix blur sharpen
+          composite)
   (import (chezscheme) (prefix (moi canvas) c:) (prefix (moi layout) l:))
 
   (define info (foreign-procedure "moi_picture_info" (u8* int int u8*) int))
@@ -124,4 +126,73 @@
               (when (> x w)
                 (let ([old row]) (set! row next) (set! next old) (vector-fill! next 0))
                 (set! x 1))
-              (gray p output))))))))
+              (gray p output)))))))
+
+  ;; The kernels are compiled into the plugin. Only private bytevector
+  ;; copies cross the boundary, once per operation. All parameters are
+  ;; checked before conversion to bounded native integers.
+  (define apply-tone (foreign-procedure "moi_picture_tone" (u8* int int int) void))
+  (define apply-matrix (foreign-procedure "moi_picture_matrix" (u8* int u8*) void))
+  (define filter-box (foreign-procedure "moi_picture_box" (u8* u8* int int int int u8*) void))
+  (define source-over (foreign-procedure "moi_picture_over" (u8* int int u8* int int int int int) void))
+  (define unit 65536)
+  (define (fixed who value low high)
+    (unless (and (real? value) (<= low value high))
+      (error who "expected a finite number in range" low high value))
+    (exact (round (* value unit))))
+
+  (define (adjust bitmap gain bias)
+    (let-values ([(w h) (size bitmap)])
+      (let ([pixels (c:bitmap-rgba bitmap)])
+        (apply-tone pixels (* w h) gain bias)
+        (c:make-bitmap w h pixels))))
+  (define (brightness bitmap delta)
+    (unless (and (fixnum? delta) (<= -255 delta 255))
+      (error 'brightness "expected an integer from -255 to 255"))
+    (adjust bitmap unit (* delta unit)))
+  (define (contrast bitmap factor)
+    (let ([gain (fixed 'contrast factor 0 8)])
+      (adjust bitmap gain (div (* 255 (- unit gain)) 2))))
+
+  (define (color-matrix bitmap matrix)
+    (unless (and (vector? matrix) (= (vector-length matrix) 20))
+      (error 'color-matrix "expected four rows of five coefficients in a flat vector"))
+    (let-values ([(w h) (size bitmap)])
+      (let ([m (make-bytevector 80)])
+        (do ([i 0 (+ i 1)]) ((= i 20))
+          (bytevector-s32-native-set! m (* i 4)
+            (fixed 'color-matrix (vector-ref matrix i) -1024 1024)))
+        (let ([pixels (c:bitmap-rgba bitmap)])
+          (apply-matrix pixels (* w h) m)
+          (c:make-bitmap w h pixels)))))
+
+  (define (neighborhood bitmap radius strength)
+    (let-values ([(w h) (size bitmap)])
+      (let ([src (c:bitmap-rgba bitmap)])
+        (if (or (= radius 0) (= strength 0))
+            (c:make-bitmap w h src)
+            (let ([dst (make-bytevector (bytevector-length src))])
+              ;; Four unsigned 32-bit column sums per pixel of width.
+              (filter-box src dst w h radius strength (make-bytevector (* 16 w) 0))
+              (c:make-bitmap w h dst))))))
+  (define (blur bitmap radius)
+    (unless (and (fixnum? radius) (<= 0 radius 16384))
+      (error 'blur "expected an integer radius from 0 to 16384"))
+    (neighborhood bitmap radius -1))
+  (define sharpen
+    (case-lambda
+      [(bitmap) (sharpen bitmap 1)]
+      [(bitmap amount) (neighborhood bitmap 1 (fixed 'sharpen amount 0 8))]))
+
+  (define composite
+    (case-lambda
+      [(background foreground) (composite background foreground 0 0 1)]
+      [(background foreground left top) (composite background foreground left top 1)]
+      [(background foreground left top opacity)
+       (unless (and (fixnum? left) (fixnum? top)) (error 'composite "expected integer offsets"))
+       (let-values ([(w h) (size background)] [(fw fh) (size foreground)])
+         (let ([gain (fixed 'composite opacity 0 1)] [dst (c:bitmap-rgba background)])
+           ;; Only intersecting offsets can reach the narrower C ABI.
+           (when (and (> gain 0) (< (- fw) left w) (< (- fh) top h))
+             (source-over dst w h (c:bitmap-rgba foreground) fw fh left top gain))
+           (c:make-bitmap w h dst)))])))
