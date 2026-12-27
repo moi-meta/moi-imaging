@@ -1,6 +1,6 @@
 {
   "name": "moi-imaging",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "native": {
     "abi": 2,
     "sdk": {
@@ -11,13 +11,17 @@
       "android-arm64-v8a": {
         "archives": [
           {
-            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-android-arm64-v8a-0.1.0.zip",
-            "sha256": "ddaf6278ee72ae2a9a1316487b88619e0c25affcd7a741fc794bc8e7fa4b9ce3",
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.3.0/moi-imaging-android-arm64-v8a-0.3.0.zip",
+            "sha256": "45d1049bdee1226b3c601c36d107ad5beb3fffc9be562b12022840fe746d0f7e",
             "files": {
               "libmoipicture.so": "runtime/libmoipicture.so",
               "libwebp.txt": "notice/libwebp.txt",
               "patents.txt": "notice/patents.txt",
-              "stb.txt": "notice/stb.txt"
+              "stb.txt": "notice/stb.txt",
+              "ijg.txt": "notice/ijg.txt",
+              "libjpeg-turbo.txt": "notice/libjpeg-turbo.txt",
+              "libpng.txt": "notice/libpng.txt",
+              "zlib.txt": "notice/zlib.txt"
             }
           }
         ],
@@ -28,13 +32,17 @@
       "android-x86_64": {
         "archives": [
           {
-            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-android-x86_64-0.1.0.zip",
-            "sha256": "4ea65aeadb56e96238752f13a250d29df00e1d06102d989b6660075cb0867b0d",
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.3.0/moi-imaging-android-x86_64-0.3.0.zip",
+            "sha256": "81b8cf0a4bdb76bf04bb6ee51a17fc6b3dfe155921089a5e5da330474ddb88be",
             "files": {
               "libmoipicture.so": "runtime/libmoipicture.so",
               "libwebp.txt": "notice/libwebp.txt",
               "patents.txt": "notice/patents.txt",
-              "stb.txt": "notice/stb.txt"
+              "stb.txt": "notice/stb.txt",
+              "ijg.txt": "notice/ijg.txt",
+              "libjpeg-turbo.txt": "notice/libjpeg-turbo.txt",
+              "libpng.txt": "notice/libpng.txt",
+              "zlib.txt": "notice/zlib.txt"
             }
           }
         ],
@@ -45,13 +53,17 @@
       "linux-x64": {
         "archives": [
           {
-            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-linux-x64-0.1.0.zip",
-            "sha256": "6dc0b3cf8324dc04d4b94708b9c5f5b3c1cf9ad825f34982ee4bc3bf8219ba43",
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.3.0/moi-imaging-linux-x64-0.3.0.zip",
+            "sha256": "2c41850c3c3e3d3068b00ff7fe36d42f1be47ab8979736c2ee402ddd03d07708",
             "files": {
               "libmoipicture.so": "runtime/libmoipicture.so",
               "libwebp.txt": "notice/libwebp.txt",
               "patents.txt": "notice/patents.txt",
-              "stb.txt": "notice/stb.txt"
+              "stb.txt": "notice/stb.txt",
+              "ijg.txt": "notice/ijg.txt",
+              "libjpeg-turbo.txt": "notice/libjpeg-turbo.txt",
+              "libpng.txt": "notice/libpng.txt",
+              "zlib.txt": "notice/zlib.txt"
             }
           }
         ],
@@ -62,13 +74,17 @@
       "macos-arm64": {
         "archives": [
           {
-            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-macos-arm64-0.1.0.zip",
-            "sha256": "2ad7b015aec8a75f8db219fd01d2cdb46c5a70234f2dc45721511f5631c14b82",
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.3.0/moi-imaging-macos-arm64-0.3.0.zip",
+            "sha256": "2320b06922b2dc75111a6b0a2a88af176db25e6c66320e7d859967879c80d84d",
             "files": {
               "libmoipicture.dylib": "runtime/libmoipicture.dylib",
               "libwebp.txt": "notice/libwebp.txt",
               "patents.txt": "notice/patents.txt",
-              "stb.txt": "notice/stb.txt"
+              "stb.txt": "notice/stb.txt",
+              "ijg.txt": "notice/ijg.txt",
+              "libjpeg-turbo.txt": "notice/libjpeg-turbo.txt",
+              "libpng.txt": "notice/libpng.txt",
+              "zlib.txt": "notice/zlib.txt"
             }
           }
         ]
@@ -76,13 +92,17 @@
       "macos-x64": {
         "archives": [
           {
-            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-macos-x64-0.1.0.zip",
-            "sha256": "cf44695b377f38d4e43b306eef13fedd69469a2597b385d1e1fbcff11c8a56a7",
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.3.0/moi-imaging-macos-x64-0.3.0.zip",
+            "sha256": "bfe05a098e2fea9f7049fa3f327629d7b218ed9f2f0580eb78996354148b1da8",
             "files": {
               "libmoipicture.dylib": "runtime/libmoipicture.dylib",
               "libwebp.txt": "notice/libwebp.txt",
               "patents.txt": "notice/patents.txt",
-              "stb.txt": "notice/stb.txt"
+              "stb.txt": "notice/stb.txt",
+              "ijg.txt": "notice/ijg.txt",
+              "libjpeg-turbo.txt": "notice/libjpeg-turbo.txt",
+              "libpng.txt": "notice/libpng.txt",
+              "zlib.txt": "notice/zlib.txt"
             }
           }
         ]
@@ -90,13 +110,17 @@
       "windows-x64": {
         "archives": [
           {
-            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.1.0/moi-imaging-windows-x64-0.1.0.zip",
-            "sha256": "083e2b76a95fcb137bcfcea620ece834b7aa792a29e3362382f6368aa965737a",
+            "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.3.0/moi-imaging-windows-x64-0.3.0.zip",
+            "sha256": "98316f847e023a72fa80d06d6de9463addeaf6689badbbcf8172a3b5069d86ec",
             "files": {
               "libwebp.txt": "notice/libwebp.txt",
               "moipicture.dll": "runtime/moipicture.dll",
               "patents.txt": "notice/patents.txt",
-              "stb.txt": "notice/stb.txt"
+              "stb.txt": "notice/stb.txt",
+              "ijg.txt": "notice/ijg.txt",
+              "libjpeg-turbo.txt": "notice/libjpeg-turbo.txt",
+              "libpng.txt": "notice/libpng.txt",
+              "zlib.txt": "notice/zlib.txt"
             }
           }
         ],
@@ -104,7 +128,9 @@
           "moipicture.dll": [
             "moi_picture_info",
             "moi_picture_read",
-            "moi_picture_write"
+            "moi_picture_write",
+            "moi_picture_probe",
+            "moi_picture_fit"
           ]
         }
       }

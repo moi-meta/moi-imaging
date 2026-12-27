@@ -2,12 +2,14 @@
   (export inspect-image decode encode crop rotate
           resize map-pixels grayscale threshold dither
           brightness contrast color-matrix blur sharpen
-          composite)
+          composite decode-to-fit region copy-region copy-regions)
   (import (chezscheme) (prefix (moi canvas) c:) (prefix (moi layout) l:))
 
   (define info (foreign-procedure "moi_picture_info" (u8* int int u8*) int))
   (define unpack (foreign-procedure "moi_picture_read" (u8* int u8* int) int))
   (define pack (foreign-procedure "moi_picture_write" (u8* int int int int u8* int) int))
+  (define probe (foreign-procedure "moi_picture_probe" (u8* int int u8*) int))
+  (define fit (foreign-procedure "moi_picture_fit" (u8* int int u8* int int int) int))
 
   (define (dimensions width height)
     (unless (and (fixnum? width) (fixnum? height) (<= 1 width 16384) (<= 1 height 16384)
@@ -59,6 +61,46 @@
                      [pixels (make-bytevector (* w h 4))])
                 (and (positive? (unpack bytes (bytevector-length bytes) pixels (bytevector-length pixels)))
                      (orient pixels w h (vector-ref header 3))))))]))
+  ;; Fit the oriented frame inside the box. Search along the longer axis
+  ;; so that even a one-pixel budget works for arbitrarily thin strips.
+  (define (fit-size w h max-width max-height pixels)
+    (define (scale major minor limit swap?)
+      (let loop ([low 1] [high (min limit major)])
+        (let* ([a (quotient (+ low high 1) 2)]
+               [b (max 1 (quotient (+ (* a minor) (quotient major 2)) major))])
+          (cond [(= low high) (if swap? (values b a) (values a b))]
+                [(<= (* a b) pixels) (loop a high)]
+                [else (loop low (- a 1))]))))
+    (if (>= w h)
+        (scale w h (min max-width (quotient (* w max-height) h)) #f)
+        (scale h w (min max-height (quotient (* h max-width) w)) #t)))
+
+  (define (failure status)
+    (case status [(-2) 'unsupported] [(-3) 'over-budget] [else 'invalid]))
+  (define decode-to-fit
+    (case-lambda
+      [(bytes max-width max-height) (decode-to-fit bytes max-width max-height 2097152)]
+      [(bytes max-width max-height output-pixels)
+       (decode-to-fit bytes max-width max-height output-pixels 16777216)]
+      [(bytes max-width max-height output-pixels source-pixels)
+       (unless (and (bytevector? bytes)
+                    (fixnum? max-width) (<= 1 max-width 16384)
+                    (fixnum? max-height) (<= 1 max-height 16384)
+                    (fixnum? output-pixels) (<= 1 output-pixels 2097152)
+                    (fixnum? source-pixels) (<= 1 source-pixels 16777216))
+         (error 'decode-to-fit "expected bytes, sides 1..16384, output 1..2097152 and source 1..16777216 pixels"))
+       (let* ([n (bytevector-length bytes)] [out (make-bytevector 12)]
+              [kind (if (> n 16777216) -3 (probe bytes n source-pixels out))])
+         (if (not (positive? kind)) (failure kind)
+             (let* ([w (bytevector-s32-native-ref out 0)] [h (bytevector-s32-native-ref out 4)]
+                    [tag (bytevector-s32-native-ref out 8)] [swap? (>= tag 5)])
+               (let-values ([(width height)
+                             (fit-size w h (if swap? max-height max-width)
+                                          (if swap? max-width max-height) output-pixels)])
+                 (let* ([cap (* 4 width height)] [pixels (make-bytevector cap)]
+                        [result (fit bytes n source-pixels pixels cap width height)])
+                   (if (= result kind) (orient pixels width height tag) (failure result)))))))]))
+
   (define encode
     (case-lambda
       [(bitmap format) (encode bitmap format (if (eq? format 'jpeg) 90 100))]
@@ -81,6 +123,45 @@
       (unless (and (fixnum? left) (fixnum? top) (<= 0 left (- w width)) (<= 0 top (- h height)))
         (error 'crop "crop outside image"))
       (sample (c:bitmap-rgba bitmap) width height (lambda (x y) (+ x left (* (+ y top) w))))))
+  (define-record-type (piece new-piece piece?)
+    (fields source x y width height left top))
+  (define (region source x y width height left top)
+    (unless (and (c:bitmap? source) (fixnum? x) (fixnum? y)
+                 (fixnum? width) (positive? width) (fixnum? height) (positive? height)
+                 (fixnum? left) (fixnum? top))
+      (error 'region "expected a bitmap, integer offsets and positive integer extents"))
+    (new-piece source x y width height left top))
+
+  (define (copy-region background source x y width height left top)
+    (copy-regions background (list (region source x y width height left top))))
+
+  (define (copy-regions background regions)
+    (unless (and (list? regions) (for-all piece? regions))
+      (error 'copy-regions "expected a list of imaging regions"))
+    (let-values ([(w h) (size background)])
+      ;; One writable destination, one immutable source snapshot at a time.
+      ;; Even self-copies always read the original bitmap.
+      (let ([dst (c:bitmap-rgba background)] [last #f] [pixels #f])
+        (for-each
+          (lambda (item)
+            (let* ([source (piece-source item)]
+                   [x (piece-x item)] [y (piece-y item)]
+                   [left (piece-left item)] [top (piece-top item)]
+                   [x0 (max 0 (- x) (- left))] [y0 (max 0 (- y) (- top))])
+              (let-values ([(sw sh) (size source)])
+                (let* ([x1 (min (piece-width item) (- sw x) (- w left))]
+                       [y1 (min (piece-height item) (- sh y) (- h top))])
+                  (when (and (< x0 x1) (< y0 y1))
+                    (unless (eq? source last)
+                      (set! pixels (c:bitmap-rgba source))
+                      (set! last source))
+                    (do ([i y0 (+ i 1)]) ((= i y1))
+                      (bytevector-copy! pixels (* 4 (+ x x0 (* sw (+ y i))))
+                                        dst (* 4 (+ left x0 (* w (+ top i))))
+                                        (* 4 (- x1 x0)))))))))
+          regions)
+        (c:make-bitmap w h dst))))
+
   (define (rotate bitmap degrees)
     (unless (and (fixnum? degrees) (zero? (mod degrees 90))) (error 'rotate "expected quarter turns"))
     (let-values ([(w h) (size bitmap)])

@@ -7,6 +7,8 @@ static void *engine;
 #else
 extern int moi_picture_info(const unsigned char *, int, int, int *);
 extern int moi_picture_read(const unsigned char *, int, unsigned char *, int);
+extern int moi_picture_probe(const unsigned char *, int, int, int *);
+extern int moi_picture_fit(const unsigned char *, int, int, unsigned char *, int, int, int);
 extern int moi_picture_write(const unsigned char *, int, int, int, int, unsigned char *, int);
 #define REGISTER(name) moi_plugin_bind(#name, (void *)name)
 #endif
@@ -24,6 +26,8 @@ static void start(SDL_Window *window) {
 #endif
     REGISTER(moi_picture_info);
     REGISTER(moi_picture_read);
+    REGISTER(moi_picture_probe);
+    REGISTER(moi_picture_fit);
     REGISTER(moi_picture_write);
 }
 const MoiPluginV2 moi_moi_imaging_plugin = { .init = start };

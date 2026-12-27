@@ -297,6 +297,130 @@
         },
         "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
         "since": "0.2.0"
+      },
+      "decode-to-fit": {
+        "summary": "Decode a still PNG, JPEG or WebP to fit a box after EXIF orientation. Preserves aspect ratio to whole pixels and never enlarges. Work is synchronous. The byte limit is 16 MiB.",
+        "returns": "A canvas bitmap or the symbol :invalid, :unsupported or :over-budget. Test with canvas/bitmap? before drawing. Invalid limits raise an error.",
+        "example": "(@ bytes 400 1024 409600 12000000)",
+        "parameters": {
+          "bytes": {
+            "type": "bytevector",
+            "description": "Encoded PNG, JPEG or WebP data."
+          },
+          "max-width": {
+            "type": "integer",
+            "description": "Maximum displayed width from 1 to 16384 pixels."
+          },
+          "max-height": {
+            "type": "integer",
+            "description": "Maximum displayed height from 1 to 16384 pixels."
+          },
+          "output-pixels": {
+            "type": "integer",
+            "description": "Optional result pixel budget of 1–2097152. Defaults to 2097152. Reduces dimensions if necessary."
+          },
+          "source-pixels": {
+            "type": "integer",
+            "description": "Optional maximum stored pixel count of 1–16777216. Defaults to 16777216. Larger sources are rejected even for a tiny result."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.3.0"
+      },
+      "region": {
+        "summary": "Describe a rectangular pixel replacement for copy-regions. Both rectangles are clipped together when copied.",
+        "returns": "An immutable region descriptor. Invalid bitmaps, noninteger arguments and nonpositive extents raise an error.",
+        "example": "(@ photo 0 0 64 32 8 4)",
+        "parameters": {
+          "source": {
+            "type": "bitmap",
+            "description": "Immutable source canvas bitmap. Copies always read its original pixels."
+          },
+          "x": {
+            "type": "integer",
+            "description": "Left edge in the source. Negative coordinates clip."
+          },
+          "y": {
+            "type": "integer",
+            "description": "Top edge in the source."
+          },
+          "width": {
+            "type": "integer",
+            "description": "Positive number of columns before clipping."
+          },
+          "height": {
+            "type": "integer",
+            "description": "Positive number of rows before clipping."
+          },
+          "left": {
+            "type": "integer",
+            "description": "Destination column corresponding to x. Negative offsets clip."
+          },
+          "top": {
+            "type": "integer",
+            "description": "Destination row corresponding to y. Positive is downward."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.3.0"
+      },
+      "copy-region": {
+        "summary": "Replace an integer rectangle without scaling or blending. Clip to both images and copy every RGBA byte, including hidden RGB under transparent pixels.",
+        "returns": "A new bitmap with the background dimensions. Invalid arguments raise an error.",
+        "example": "(@ canvas photo 0 0 64 32 8 4)",
+        "parameters": {
+          "background": {
+            "type": "bitmap",
+            "description": "Original destination bitmap. Its bounds define the output."
+          },
+          "source": {
+            "type": "bitmap",
+            "description": "Immutable source canvas bitmap. Copies always read its original pixels."
+          },
+          "x": {
+            "type": "integer",
+            "description": "Left edge in the source. Negative coordinates clip."
+          },
+          "y": {
+            "type": "integer",
+            "description": "Top edge in the source."
+          },
+          "width": {
+            "type": "integer",
+            "description": "Positive number of columns before clipping."
+          },
+          "height": {
+            "type": "integer",
+            "description": "Positive number of rows before clipping."
+          },
+          "left": {
+            "type": "integer",
+            "description": "Destination column corresponding to x. Negative offsets clip."
+          },
+          "top": {
+            "type": "integer",
+            "description": "Destination row corresponding to y. Positive is downward."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.3.0"
+      },
+      "copy-regions": {
+        "summary": "Copy regions in list order into one destination. Later regions replace earlier ones including transparent pixels. Self-copies read the original bitmap.",
+        "returns": "A new bitmap with the background dimensions. An empty list copies the background. Invalid regions raise an error.",
+        "example": "(@ canvas (list tile-a tile-b))",
+        "parameters": {
+          "background": {
+            "type": "bitmap",
+            "description": "Original destination bitmap. Its bounds define the output."
+          },
+          "regions": {
+            "type": "list",
+            "description": "A proper list of region descriptors. Group consecutive reads of the same bitmap to reuse its RGBA copy."
+          }
+        },
+        "platforms": "Windows x64, Linux x64, macOS Apple silicon and Intel, and Android ARM64 and x86-64.",
+        "since": "0.3.0"
       }
     }
   }

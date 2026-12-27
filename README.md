@@ -1,11 +1,11 @@
 # moi-imaging
 
-Decode PNG, JPEG and WebP to moi canvas bitmaps, transform them and export the result. Install with `moi add moi-imaging@0.2.0` on moi 2.9 or later in the 2.x series.
+Decode PNG, JPEG and WebP to moi canvas bitmaps, transform them and export the result. Install with `moi add moi-imaging@0.3.0` on moi 2.9 or later in the 2.x series.
 
 If your installed SDK predates this package version, use the [live registry](https://moi-meta.github.io/moi-registry/?package=moi-imaging).
 
 ```sh
-moi add moi-imaging@0.2.0 --registry https://moi-meta.github.io/moi-registry/registry-sdk2.json
+moi add moi-imaging@0.3.0 --registry https://moi-meta.github.io/moi-registry/registry-sdk2.json
 ```
 
 ```scheme
@@ -14,9 +14,10 @@ moi add moi-imaging@0.2.0 --registry https://moi-meta.github.io/moi-registry/reg
   moi-imaging:imaging)
 
 (defn thumbnail [bytes]
-  (let [image (imaging/decode bytes 2000000)]
-    (and image
-      (imaging/encode (imaging/resize image 128 128) :webp 100))))
+  (let [image (imaging/decode-to-fit bytes 128 128)]
+    (if (canvas/bitmap? image)
+      (imaging/encode image :webp 100)
+      image)))
 ```
 
 Use `canvas/render-to-bitmap` to feed artwork directly to these procedures. Each stage is synchronous. Decode and transform large inputs away from drawing callbacks. Use `moi api show moi-imaging/decode` or the [package reference](https://moi-meta.github.io/moi-registry/?package=moi-imaging) for all signatures.
@@ -33,6 +34,42 @@ Use `canvas/render-to-bitmap` to feed artwork directly to these procedures. Each
 | `grayscale` | Convert RGB to weighted 8-bit luma. A grayscale bitmap retaining source alpha. |
 | `threshold` | Set luma values below the cutoff to black and the rest to white. A two-tone bitmap retaining source alpha. |
 | `dither` | Diffuse luminance error across neighboring pixels with Floyd–Steinberg weights. A black and white bitmap retaining source alpha. |
+
+## Photo import in 0.3.0
+
+`(imaging/decode-to-fit bytes max-width max-height [output-pixels [source-pixels]])` accepts a still PNG, JPEG or WebP. The box applies to the displayed image after EXIF rotation or mirroring. The result keeps the aspect ratio to whole pixels and never enlarges the source. Sides range from 1 to 16,384. A 1440 × 2960 screenshot fits a 400 × 1024 box as 400 × 822.
+
+```scheme
+(defn preview [bytes]
+  (let [result (imaging/decode-to-fit bytes 400 1024 409600 12000000)]
+    (case result
+      [(invalid) "The image is damaged or incomplete."]
+      [(unsupported) "Choose a still PNG, JPEG or WebP."]
+      [(over-budget) "Choose a smaller photo."]
+      [else result])))
+```
+
+The two pixel budgets are independent. The optional fourth argument reduces the result further if necessary (default and maximum 2,097,152). The fifth rejects larger sources before allocating output pixels (default and maximum 16,777,216). The encoded input limit stays at 16 MiB. Incorrect argument types or limits raise an error. File errors return symbols, so use `canvas/bitmap?` or match the result explicitly. All three symbols are truthy.
+
+- `:invalid` covers malformed or truncated streams and unrecognized bytes.
+- `:unsupported` covers recognized alternatives such as GIF, TIFF and ISO media containers, animated PNG or WebP and unsupported JPEG modes including CMYK.
+- `:over-budget` covers encoded size, source dimensions or pixel count and codec memory limits.
+
+PNG samples pixel centers from each row. JPEG uses a scaled inverse transform before sampling. WebP uses its codec filter. Pixel budgets do not bound total process memory. Multi-scan JPEGs may require up to 64 MiB for coefficient storage and WebP may need full-source workspace. Use small source limits on constrained devices. Keep imports outside the drawing loop. Existing `decode` and `inspect-image` retain their full-size limits and return `#f` on failure.
+
+## Exact regions in 0.3.0
+
+```scheme
+(defn tiles [background photo]
+  (imaging/copy-regions background
+    (list
+      (imaging/region photo 0 0 32 32 8 4)
+      (imaging/region photo 32 0 32 32 40 4))))
+```
+
+For one rectangle use `(imaging/copy-region background source x y width height left top)`. Coordinates are integers in pixels from the top left. The positive width and height give the rectangle starting at (x, y). The destination starts at (left, top). Both rectangles clip together, with no scaling or filtering. Replacement preserves every byte, including RGB beneath zero alpha. Use `composite` for source-over blending.
+
+`region` captures the source bitmap and those six integers. `copy-regions` takes a list of these descriptors. Later entries win overlaps and every read sees the original source, even for self-copies. An empty list or a fully clipped operation still returns a new bitmap. Group adjacent regions from the same source to share one immutable RGBA snapshot. The batch uses one writable destination and makes the final canvas bitmap once.
 
 ## Image adjustments in 0.2.0
 
@@ -68,13 +105,13 @@ Each operation returns a new bitmap. Pixels are straight RGBA8 in the input colo
 
 Resize before filtering a preview. Cache the result and recompute from the original when a control changes. Repeated edits to a previous result accumulate rounding and clipping.
 
-The [native loops](native/adjustments.h) compile with the plugin on all six targets. The existing pinned codec archives are unchanged. Tone and matrix passes use two full RGBA copies including the result. Blur and sharpening use three copies and 16 bytes per column. Sliding window sums keep cost linear in pixel count even at maximum radius. Compositing copies the background twice and reads one foreground copy only when the layers intersect at positive opacity.
+The [native loops](native/adjustments.h) compile with the plugin on all six targets. Tone and matrix passes use two full RGBA copies including the result. Blur and sharpening use three copies and 16 bytes per column. Sliding window sums keep cost linear in pixel count even at maximum radius. Compositing copies the background twice and reads one foreground copy only when the layers intersect at positive opacity.
 
 ## Limits and testing
 
-The default maximum is 2,097,152 pixels, 16,384 per side, with 16 MiB encoded. Pass a smaller pixel budget to `inspect-image` or `decode` for thumbnails. A valid header does not guarantee a complete stream. Decoding normalizes the eight EXIF orientations. Export strips metadata, including the orientation. JPEG uses RGB and drops alpha. WebP defaults to lossless and JPEG to quality 90. The PNG encoder ignores quality. Animated WebP is unsupported. Color profile conversion is outside the package.
+For full-size decoding the default maximum is 2,097,152 pixels, 16,384 per side, with 16 MiB encoded. Pass a smaller pixel budget to `inspect-image` or `decode` for thumbnails. A valid header does not guarantee a complete stream. Decoding normalizes the eight EXIF orientations. Export strips metadata, including the orientation. JPEG uses RGB and drops alpha. WebP defaults to lossless and JPEG to quality 90. The PNG encoder ignores quality. Animated WebP is unsupported. Color profile conversion is outside the package.
 
-From the SDK checkout, run `moi test --suite package-probe --source ../moi-imaging`. The [engine build](engine/CMakeLists.txt) pins stb and libwebp and includes their notices with each runtime. Desktop runners also build a direct codec round trip. Android targets are ARM64 and x86-64. Desktop targets are Windows x64, Linux x64 and macOS on Intel and Apple silicon. The package requires no camera, filesystem picker or network permission.
+From the SDK checkout, run `moi test --suite package-probe --source ../moi-imaging`. The [engine build](engine/CMakeLists.txt) pins stb, libwebp and the photo readers and includes their notices with each runtime. Desktop runners also build a direct codec round trip. Android targets are ARM64 and x86-64. Desktop targets are Windows x64, Linux x64 and macOS on Intel and Apple silicon. The package requires no camera, filesystem picker or network permission.
 
 The [release probe](tests/probe/main.moi) compares clipped windows to exact Scheme arithmetic and checks allocations on a megapixel input. The [SDK benchmark](https://github.com/moi-meta/moi/blob/main/docs/testing.md#image-adjustments) measures the public operations including copies.
 
