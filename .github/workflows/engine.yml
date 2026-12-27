@@ -1,45 +1,25 @@
 name: Build and verify native engine
 on:
-  workflow_dispatch:
   push:
-    paths: ['engine/**', '.github/workflows/engine.yml']
+    branches: [main]
+    paths: ['engine/**']
+  workflow_dispatch:
+    inputs:
+      target:
+        description: All native targets, one target or the Apple silicon cross-build
+        type: choice
+        options: [all, windows-x64, linux-x64, macos-arm64, macos-x64, android-arm64-v8a, android-x86_64, macos-arm64-cross]
+        default: all
+
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
 jobs:
-  engine:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: windows-2022, target: windows-x64 }
-          - { os: ubuntu-22.04, target: linux-x64 }
-          - { os: macos-15, target: macos-arm64 }
-          - { os: macos-15-intel, target: macos-x64 }
-          - { os: ubuntu-24.04, target: android-arm64-v8a, abi: arm64-v8a }
-          - { os: ubuntu-24.04, target: android-x86_64, abi: x86_64 }
-    runs-on: ${{ matrix.os }}
-    env:
-      # Keep the dylib usable on macOS 15 even when the runner image changes.
-      MACOSX_DEPLOYMENT_TARGET: '15.0'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - if: matrix.abi == ''
-        run: cmake -S engine -B out -DCMAKE_BUILD_TYPE=Release
-      - if: matrix.abi != ''
-        run: >
-          cmake -S engine -B out -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
-          -DANDROID_ABI=${{ matrix.abi }} -DANDROID_PLATFORM=android-26
-          -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
-      - run: cmake --build out --config Release --parallel 3 --target bundle
-      - if: runner.os == 'macOS'
-        run: otool -l out/pack/libmoipicture.dylib | grep -Eq 'minos 15\.0$'
-      - if: matrix.abi == ''
-        run: ctest --test-dir out -C Release --verbose
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ matrix.target }}
-          path: out/pack/*
-          if-no-files-found: error
+  build:
+    uses: moi-meta/moi/.github/workflows/package-engine.yml@bba55389b8042fcd04b20d21bb72e73b39adb944
+    with:
+      target: ${{ inputs.target || 'all' }}

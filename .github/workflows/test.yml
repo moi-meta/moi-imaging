@@ -1,111 +1,25 @@
 name: Release probe
 on:
-  release:
-    types: [published]
-  pull_request:
   workflow_dispatch:
     inputs:
+      runner:
+        description: Run every desktop target or retry one runner
+        type: choice
+        options: [all, ubuntu-24.04, macos-15, macos-15-intel, macos-26]
+        default: all
       candidate:
-        description: Use verified workflow artifacts before publication
+        description: Verify an unpublished runtime pinned in the manifest
         type: boolean
         default: false
-      apple_runner:
-        description: Apple silicon runner for manual package probes
-        type: choice
-        default: macos-15
-        options: [macos-15, macos-26]
+
 permissions:
   contents: read
   actions: read
 
 jobs:
-  macos:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ${{ inputs.apple_runner || 'macos-15' }}
-            machine: tarm64osx
-          - os: macos-15-intel
-            machine: ta6osx
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      CMAKE_BUILD_PARALLEL_LEVEL: 4
-      TARGET: ${{ matrix.machine == 'ta6osx' && 'macos-x64' || 'macos-arm64' }}
-      MACHINE: ${{ matrix.machine }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: package
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: moi-meta/moi
-          ref: 595db0a4d2057115a240f0e469ac55f0fe7328a4 # moi 2.14.0
-          path: sdk
-          persist-credentials: false
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ~/.moi/sdk
-          key: probe-v1-${{ matrix.os }}-${{ hashFiles('sdk/tools/packages.json', 'sdk/tools/cli/host.c') }}
-      - name: Prepare desktop tools
-        working-directory: sdk
-        run: |
-          command -v ninja || brew install ninja
-          ./moi setup --target macos
-          ./moi prepare --host-only
-          for dev in "$(xcode-select -p)" /Applications/Xcode_*.app/Contents/Developer; do
-            if DEVELOPER_DIR="$dev" xcrun -sdk macosx metal --version; then
-              echo "DEVELOPER_DIR=$dev" >> "$GITHUB_ENV"
-              break
-            fi
-          done
-      - &stage-engine
-        name: Stage an unpublished codec by its manifest digest
-        if: inputs.candidate
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha=$(jq -er --arg t "$TARGET" '.native.targets[$t].archives[0].sha256' package/moi-package.json)
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$TARGET&per_page=50" |
-            jq -er --arg digest "sha256:$sha" 'first(.artifacts[] | select(.digest==$digest and (.expired|not)) | .id)')
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > candidate.zip
-          echo "$sha  candidate.zip" | shasum -a 256 -c -
-          mkdir -p ~/.moi/sdk/moi-cache/artifacts
-          cp candidate.zip ~/.moi/sdk/moi-cache/artifacts/"$sha"
-      - name: Build a release from the package ZIP and run it
-        working-directory: sdk
-        run: ./moi test --suite package-probe --source ../package
-
-  linux:
-    env:
-      TARGET: linux-x64
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          path: package
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: moi-meta/moi
-          ref: 595db0a4d2057115a240f0e469ac55f0fe7328a4
-          path: sdk
-          persist-credentials: false
-      - name: Install desktop dependencies
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config curl unzip \
-            zlib1g-dev liblz4-dev libpango1.0-dev libatk-bridge2.0-dev libmediainfo-dev libgdk-pixbuf-2.0-dev libsoup-3.0-dev glib-networking libx11-dev libxext-dev libxrandr-dev \
-            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libwayland-dev libxkbcommon-dev \
-            libdecor-0-dev libdrm-dev libgbm-dev libegl-dev libgl-dev libasound2-dev libpulse-dev glslc \
-            fonts-dejavu-core fonts-noto-color-emoji libgl1-mesa-dri mesa-vulkan-drivers weston xvfb xauth xdotool at-spi2-core libatspi2.0-dev dbus-x11
-      - *stage-engine
-      - name: Run a release probe on X11
-        working-directory: sdk
-        run: |
-          ./moi setup --target linux
-          ./moi prepare --host-only
-          dbus-run-session -- xvfb-run -a ./moi test --suite package-probe --source ../package
+  desktop:
+    uses: moi-meta/moi/.github/workflows/package-desktop.yml@bba55389b8042fcd04b20d21bb72e73b39adb944
+    with:
+      sdk: 595db0a4d2057115a240f0e469ac55f0fe7328a4
+      runners: ${{ inputs.runner == 'all' && '["ubuntu-24.04","macos-15","macos-15-intel"]' || format('["{0}"]', inputs.runner) }}
+      candidate: ${{ inputs.candidate }}
