@@ -5,10 +5,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      engine_run:
-        description: Optional native build run ID for testing before publication
-        type: string
-        required: false
+      candidate:
+        description: Use verified workflow artifacts before publication
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -19,7 +19,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-26
+          - os: macos-15
             machine: tarm64osx
           - os: macos-15-intel
             machine: ta6osx
@@ -58,14 +58,13 @@ jobs:
           done
       - &stage-engine
         name: Stage an unpublished codec by its manifest digest
-        if: inputs.engine_run
+        if: inputs.candidate
         env:
           GH_TOKEN: ${{ github.token }}
-          ENGINE_RUN: ${{ inputs.engine_run }}
         run: |
-          [[ "$ENGINE_RUN" =~ ^[0-9]+$ ]]
           sha=$(jq -er --arg t "$TARGET" '.native.targets[$t].archives[0].sha256' package/moi-package.json)
-          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$ENGINE_RUN/artifacts" | jq -er --arg t "$TARGET" '.artifacts[] | select(.name==$t) | .id')
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$TARGET&per_page=50" |
+            jq -er --arg digest "sha256:$sha" 'first(.artifacts[] | select(.digest==$digest and (.expired|not)) | .id)')
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > candidate.zip
           echo "$sha  candidate.zip" | shasum -a 256 -c -
           mkdir -p ~/.moi/sdk/moi-cache/artifacts
