@@ -18,6 +18,9 @@ jobs:
           - { os: ubuntu-24.04, target: android-arm64-v8a, abi: arm64-v8a }
           - { os: ubuntu-24.04, target: android-x86_64, abi: x86_64 }
     runs-on: ${{ matrix.os }}
+    env:
+      # Keep the dylib usable on macOS 15 even when the runner image changes.
+      MACOSX_DEPLOYMENT_TARGET: '15.0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -31,6 +34,8 @@ jobs:
           -DANDROID_ABI=${{ matrix.abi }} -DANDROID_PLATFORM=android-26
           -DANDROID_STL=c++_static -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON
       - run: cmake --build out --config Release --parallel 3 --target bundle
+      - if: runner.os == 'macOS'
+        run: otool -l out/pack/libmoipicture.dylib | grep -Eq 'minos 15\.0$'
       - if: matrix.abi == ''
         run: ctest --test-dir out -C Release --verbose
       - uses: actions/upload-artifact@v4

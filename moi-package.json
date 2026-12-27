@@ -75,7 +75,7 @@
         "archives": [
           {
             "url": "https://github.com/moi-meta/moi-imaging/releases/download/v0.3.0/moi-imaging-macos-arm64-0.3.0.zip",
-            "sha256": "2320b06922b2dc75111a6b0a2a88af176db25e6c66320e7d859967879c80d84d",
+            "sha256": "442bee7f1e3757931da6d15ccf62eb0ce8ee43fb3ea1178485aff1f24987e5ab",
             "files": {
               "libmoipicture.dylib": "runtime/libmoipicture.dylib",
               "libwebp.txt": "notice/libwebp.txt",
