@@ -6,12 +6,12 @@
 #include <jerror.h>
 #include <png.h>
 
-enum { INVALID = -1, UNSUPPORTED = -2, OVER_BUDGET = -3 };
-enum { MAX_INPUT = 16777216, MAX_SIDE = 16384 };
+enum { PHOTO_INVALID = -1, PHOTO_UNSUPPORTED = -2, PHOTO_OVER_BUDGET = -3 };
+enum { PHOTO_MAX_INPUT = 16777216, PHOTO_MAX_SIDE = 16384 };
 
 static int allowed(int w, int h, int budget) {
-    if (w < 1 || h < 1) return INVALID;
-    if (w > MAX_SIDE || h > MAX_SIDE || w > budget / h) return OVER_BUDGET;
+    if (w < 1 || h < 1) return PHOTO_INVALID;
+    if (w > PHOTO_MAX_SIDE || h > PHOTO_MAX_SIDE || w > budget / h) return PHOTO_OVER_BUDGET;
     return 1;
 }
 
@@ -28,13 +28,13 @@ typedef struct {
 static void jpeg_abort_photo(j_common_ptr c) {
     int code = c->err->msg_code;
     int reason = code == JERR_OUT_OF_MEMORY || code == JERR_NO_BACKING_STORE ||
-                 code == JERR_IMAGE_TOO_BIG ? OVER_BUDGET :
-                 code == JERR_SOF_UNSUPPORTED || code == JERR_BAD_PRECISION ? UNSUPPORTED : INVALID;
+                 code == JERR_IMAGE_TOO_BIG ? PHOTO_OVER_BUDGET :
+                 code == JERR_SOF_UNSUPPORTED || code == JERR_BAD_PRECISION ? PHOTO_UNSUPPORTED : PHOTO_INVALID;
     longjmp(((PhotoError *)c->err)->jump, -reason);
 }
 static void jpeg_message(j_common_ptr c, int level) {
     // libjpeg normally synthesizes an EOI for truncated images.
-    if (level < 0) longjmp(((PhotoError *)c->err)->jump, -INVALID);
+    if (level < 0) longjmp(((PhotoError *)c->err)->jump, -PHOTO_INVALID);
 }
 
 static int jpeg_photo(struct jpeg_decompress_struct *c, const Byte *src, int n,
@@ -45,22 +45,22 @@ static int jpeg_photo(struct jpeg_decompress_struct *c, const Byte *src, int n,
     error.base.emit_message = jpeg_message;
     switch (setjmp(error.jump)) {
         case 0: break;
-        case -UNSUPPORTED: return UNSUPPORTED;
-        case -OVER_BUDGET: return OVER_BUDGET;
-        default: return INVALID;
+        case -PHOTO_UNSUPPORTED: return PHOTO_UNSUPPORTED;
+        case -PHOTO_OVER_BUDGET: return PHOTO_OVER_BUDGET;
+        default: return PHOTO_INVALID;
     }
     jpeg_create_decompress(c);
     jpeg_mem_src(c, src, (unsigned long)n);
     jpeg_read_header(c, TRUE);
     int status = allowed(c->image_width,c->image_height,budget);
     if (status < 0) return status;
-    if (c->data_precision != 8 || c->num_components == 4) return UNSUPPORTED;
+    if (c->data_precision != 8 || c->num_components == 4) return PHOTO_UNSUPPORTED;
     if (!dst) {
         out[0] = c->image_width;
         out[1] = c->image_height;
         return 2;
     }
-    if (w > (int)c->image_width || h > (int)c->image_height) return INVALID;
+    if (w > (int)c->image_width || h > (int)c->image_height) return PHOTO_INVALID;
     // Use the smallest scaled IDCT that can still supply all requested samples.
     c->scale_denom = 8;
     for (c->scale_num = 1; c->scale_num < 8; ++c->scale_num) {
@@ -72,18 +72,18 @@ static int jpeg_photo(struct jpeg_decompress_struct *c, const Byte *src, int n,
     c->mem->max_memory_to_use = 64L * 1024 * 1024;
     jpeg_start_decompress(c);
     int sw = c->output_width, sh = c->output_height, next = 0;
-    if (sw < w || sh < h || c->output_components != 4) return UNSUPPORTED;
+    if (sw < w || sh < h || c->output_components != 4) return PHOTO_UNSUPPORTED;
     JSAMPARRAY row = (*c->mem->alloc_sarray)((j_common_ptr)c,JPOOL_IMAGE,sw*4,1);
     while (c->output_scanline < c->output_height) {
         int y = c->output_scanline;
-        if (jpeg_read_scanlines(c,row,1) != 1) return INVALID;
+        if (jpeg_read_scanlines(c,row,1) != 1) return PHOTO_INVALID;
         if (next < h && y == center(next,sh,h)) {
             for (int x = 0; x < w; ++x)
                 memcpy(dst + (next*w+x)*4, row[0] + center(x,sw,w)*4, 4);
             ++next;
         }
     }
-    return jpeg_finish_decompress(c) && next == h ? 2 : INVALID;
+    return jpeg_finish_decompress(c) && next == h ? 2 : PHOTO_INVALID;
 }
 
 typedef struct { const Byte *bytes; size_t left; } PhotoSource;
@@ -106,14 +106,14 @@ static void PNGCBAPI png_skip_warning(png_structp png, png_const_charp message) 
 static int png_photo(const Byte *src, int n, int sw, int sh, Byte *dst, int w, int h) {
     PhotoSource stream = { src, (size_t)n };
     png_structp p = png_create_read_struct(PNG_LIBPNG_VER_STRING,NULL,png_abort_photo,png_skip_warning);
-    if (!p) return OVER_BUDGET;
+    if (!p) return PHOTO_OVER_BUDGET;
     png_infop info = png_create_info_struct(p);
     Byte *row = calloc((size_t)sw,4);
-    int result = OVER_BUDGET;
+    int result = PHOTO_OVER_BUDGET;
     if (!row || !info) goto done;
-    if (setjmp(png_jmpbuf(p))) { result = INVALID; goto done; }
+    if (setjmp(png_jmpbuf(p))) { result = PHOTO_INVALID; goto done; }
     png_set_read_fn(p,&stream,png_bytes);
-    png_set_user_limits(p,MAX_SIDE,MAX_SIDE);
+    png_set_user_limits(p,PHOTO_MAX_SIDE,PHOTO_MAX_SIDE);
     png_set_keep_unknown_chunks(p,PNG_HANDLE_CHUNK_NEVER,NULL,-1);
     png_read_info(p,info);
     int color = png_get_color_type(p,info);
@@ -153,8 +153,8 @@ done:
 }
 
 static int read_photo(const Byte *src, int n, int budget, int *out, Byte *dst, int w, int h) {
-    if (n < 8 || !src || !out) return INVALID;
-    if (n > MAX_INPUT || budget < 1 || budget > MAX_INPUT) return OVER_BUDGET;
+    if (n < 8 || !src || !out) return PHOTO_INVALID;
+    if (n > PHOTO_MAX_INPUT || budget < 1 || budget > PHOTO_MAX_INPUT) return PHOTO_OVER_BUDGET;
     if (src[0] == 255 && src[1] == 216) {
         struct jpeg_decompress_struct c = {0};
         int result = jpeg_photo(&c,src,n,budget,out,dst,w,h);
@@ -162,34 +162,34 @@ static int read_photo(const Byte *src, int n, int budget, int *out, Byte *dst, i
         return result;
     }
     if (!png_sig_cmp(src,0,8)) {
-        if (n < 33 || u32(src+8,0) != 13 || memcmp(src+12,"IHDR",4)) return INVALID;
+        if (n < 33 || u32(src+8,0) != 13 || memcmp(src+12,"IHDR",4)) return PHOTO_INVALID;
         uint32_t sw = u32(src+16,0), sh = u32(src+20,0);
-        if (sw > MAX_SIDE || sh > MAX_SIDE) return OVER_BUDGET;
+        if (sw > PHOTO_MAX_SIDE || sh > PHOTO_MAX_SIDE) return PHOTO_OVER_BUDGET;
         int status = allowed(sw,sh,budget);
         if (status < 0) return status;
         for (size_t pos = 33; pos+12 <= (size_t)n;) {
             size_t len = u32(src+pos,0);
-            if (len > n-pos-12) return INVALID;
-            if (!memcmp(src+pos+4,"acTL",4)) return UNSUPPORTED;
+            if (len > n-pos-12) return PHOTO_INVALID;
+            if (!memcmp(src+pos+4,"acTL",4)) return PHOTO_UNSUPPORTED;
             if (!memcmp(src+pos+4,"IDAT",4)) break;
             pos += len+12;
         }
         out[0] = sw; out[1] = sh;
         if (!dst) return 1;
-        if (w > (int)sw || h > (int)sh) return INVALID;
+        if (w > (int)sw || h > (int)sh) return PHOTO_INVALID;
         return png_photo(src,n,sw,sh,dst,w,h);
     }
     if (n >= 12 && !memcmp(src,"RIFF",4) && !memcmp(src+8,"WEBP",4)) {
         WebPDecoderConfig config;
-        if (u32(src+4,1) != (uint32_t)(n-8) || !WebPInitDecoderConfig(&config)) return INVALID;
-        if (WebPGetFeatures(src,n,&config.input) != VP8_STATUS_OK) return INVALID;
-        if (config.input.has_animation) return UNSUPPORTED;
+        if (u32(src+4,1) != (uint32_t)(n-8) || !WebPInitDecoderConfig(&config)) return PHOTO_INVALID;
+        if (WebPGetFeatures(src,n,&config.input) != VP8_STATUS_OK) return PHOTO_INVALID;
+        if (config.input.has_animation) return PHOTO_UNSUPPORTED;
         int sw = config.input.width, sh = config.input.height;
         int status = allowed(sw,sh,budget);
         if (status < 0) return status;
         out[0] = sw; out[1] = sh;
         if (!dst) return 3;
-        if (w > sw || h > sh) return INVALID;
+        if (w > sw || h > sh) return PHOTO_INVALID;
         config.options.use_scaling = w != sw || h != sh;
         config.options.scaled_width = w;
         config.options.scaled_height = h;
@@ -200,11 +200,11 @@ static int read_photo(const Byte *src, int n, int budget, int *out, Byte *dst, i
         config.output.u.RGBA.size = (size_t)w*h*4;
         VP8StatusCode rc = WebPDecode(src,n,&config);
         WebPFreeDecBuffer(&config.output);
-        return rc == VP8_STATUS_OK ? 3 : rc == VP8_STATUS_OUT_OF_MEMORY ? OVER_BUDGET : INVALID;
+        return rc == VP8_STATUS_OK ? 3 : rc == VP8_STATUS_OUT_OF_MEMORY ? PHOTO_OVER_BUDGET : PHOTO_INVALID;
     }
     if (!memcmp(src,"GIF8",4) || !memcmp(src,"BM",2) || !memcmp(src,"II*\0",4) ||
-        !memcmp(src,"MM\0*",4) || (n >= 12 && !memcmp(src+4,"ftyp",4))) return UNSUPPORTED;
-    return INVALID;
+        !memcmp(src,"MM\0*",4) || (n >= 12 && !memcmp(src+4,"ftyp",4))) return PHOTO_UNSUPPORTED;
+    return PHOTO_INVALID;
 }
 
 API int moi_picture_probe(const Byte *src, int n, int budget, int *out) {
@@ -214,6 +214,6 @@ API int moi_picture_probe(const Byte *src, int n, int budget, int *out) {
 }
 API int moi_picture_fit(const Byte *src, int n, int budget, Byte *dst, int cap, int w, int h) {
     int info[3];
-    if (!dst || !fits(w,h,2097152) || cap != 4*w*h) return INVALID;
+    if (!dst || !fits(w,h,2097152) || cap != 4*w*h) return PHOTO_INVALID;
     return read_photo(src,n,budget,info,dst,w,h);
 }
