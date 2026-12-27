@@ -77,6 +77,8 @@ static int exif(const Byte *p, size_t n, int webp) {
     return 1;
 }
 
+#include "photo.h"
+
 API int moi_picture_info(const Byte *src, int n, int budget, int *out) {
     if (n < 8 || n > 16777216) return 0;
     int w, h, channels;

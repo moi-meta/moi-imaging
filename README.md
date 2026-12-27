@@ -77,3 +77,9 @@ The default maximum is 2,097,152 pixels, 16,384 per side, with 16 MiB encoded. P
 From the SDK checkout, run `moi test --suite package-probe --source ../moi-imaging`. The [engine build](engine/CMakeLists.txt) pins stb and libwebp and includes their notices with each runtime. Desktop runners also build a direct codec round trip. Android targets are ARM64 and x86-64. Desktop targets are Windows x64, Linux x64 and macOS on Intel and Apple silicon. The package requires no camera, filesystem picker or network permission.
 
 The [release probe](tests/probe/main.moi) compares clipped windows to exact Scheme arithmetic and checks allocations on a megapixel input. The [SDK benchmark](https://github.com/moi-meta/moi/blob/main/docs/testing.md#image-adjustments) measures the public operations including copies.
+
+### Native photo benchmarks
+
+Run `cmake -S engine -B out -DCMAKE_BUILD_TYPE=Release`, `cmake --build out --config Release --target bundle` and `ctest --test-dir out -C Release --verbose`. The [measurement tool](engine/measure.c) generates deterministic gradients in a separate process. Each reader then reports the peak resident memory of a fresh native process, including encoded data, destination and codec, across five decodes. Progressive JPEG needs coefficient storage. Lossless WebP can also require source-sized scratch space.
+
+The photo reader uses libpng, zlib, libjpeg-turbo and libwebp. This software is based in part on the work of the Independent JPEG Group. See [the pinned dependencies and notices](engine/photo.cmake).
